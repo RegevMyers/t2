@@ -1,4 +1,3 @@
-
 module Internal.Guards (
     guard,
     guardNotEmpty,
@@ -6,8 +5,9 @@ module Internal.Guards (
     guardNoMoreTokens
 ) where
 
---import Internal.Ast as Ast (Expression(..), BinopType(..))
 import Internal.Parser (Parser(..))
+
+import qualified Data.Text as Text
 
 import Lex (Token)
 
@@ -26,4 +26,8 @@ guardNoMoreTokens :: Guard
 guardNoMoreTokens = guardTokens null
 
 guardTokens :: ([Token] -> Bool) -> Guard
-guardTokens p = Parser $ \tokens -> if p tokens then Just ((), tokens) else Nothing
+guardTokens p = Parser $ \tokens ->
+    if p tokens
+        then pure ((), tokens)
+        else Left $ "Tokens: " <> (Text.pack . show) tokens <> " failed `guardTokens` predicate"
+

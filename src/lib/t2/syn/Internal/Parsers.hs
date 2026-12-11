@@ -14,13 +14,13 @@ import qualified Lex as Tok (Token(..), ParenType(..))
 import Utils.Alternative (try)
 import Utils.Function ((<&>))
 
-import Data.Text as Text (Text, unpack)
-import Control.Applicative ((<|>))
+import Data.Text as Text (Text, pack, unpack)
+import Control.Applicative (many, (<|>))
 
 parseExpressions :: Parser [Expression]
 parseExpressions = Parser $ parse
     where
-        parse [] = Just ([], [])
+        parse [] = pure ([], [])
         parse tokens = runParser (parseFullExpression <&> (:) <*> parseExpressions) tokens
 
 parseFullExpression :: Parser Expression
@@ -34,7 +34,7 @@ parseExpression = do
     (parseBinaryExpression 0 <|> parseTerm)
 
 parseExpressionEnd :: Parser ()
-parseExpressionEnd = parseToken Tok.Newline <|> parseToken Tok.Eof
+parseExpressionEnd = parseTokensRep [Tok.Newline, Tok.Eof]
 
 parseTerm :: Parser Expression
 parseTerm = do
@@ -47,10 +47,11 @@ parseInteger = do
     Parser $ parse
     where
         parse (Tok.Integer integerAsText : rest) =
-            Just (Ast.Integer $ readInteger integerAsText, rest)
+            pure (Ast.Integer $ readInteger integerAsText, rest)
             where
                 readInteger text = (read . Text.unpack) text
-        parse _ = Nothing
+        parse (first : _) = Left $ "Failed to parse integer from " <> (pack . show) first
+        parse _ = Left $ "Failed to parse integer from nothing"
 
 parseParens :: Parser Expression
 parseParens = do
@@ -87,8 +88,9 @@ parseBinaryOperator :: Parser Binop
 parseBinaryOperator = do
     guardNotEmpty
     Parser $ \case
-        (Tok.Binop op : rest) -> (, rest) <$> lookup op opTable
-        _                     -> Nothing
+        (Tok.Binop op : rest) -> maybe (Left "Binop lookup failed") Right $ (, rest) <$> lookup op opTable 
+        (token:_)             -> Left $ "Could not parse binary operator from " <> (pack . show) token
+        _                     -> Left $ "Failed to parse binary operator from nothing"
 
 opTable :: [(Text, Ast.Binop)]
 opTable = [
@@ -99,10 +101,30 @@ opTable = [
         ("^", Ast.Binop Exp    3 RightAssociative)
     ]
 
-parseToken :: Token -> Parser ()
+-- | Parses token
+parseToken
+    :: Token     -- ^ Token
+    -> Parser () -- ^ Parser that parses @()@ on success
 parseToken token = do
     guardNotEmpty
     Parser $ parse
     where
-        parse (token':rest) = if token' == token then Just ((), rest) else Nothing
-        parse _             = Nothing
+        parse (token':rest) = if token' == token
+            then pure ((), rest)
+            else Left $ "Failed to parse token " <> (pack . show) token <> " from " <> (pack . show) token'
+        parse _ = Left $ "Failed to parse " <> (pack . show) token <> " from nothing"
+
+-- | Parses a token zero or more times
+parseTokenRep
+    :: Token     -- ^ Token that is parsable
+    -> Parser () -- ^ Parser that parses @()@, always suceeds
+parseTokenRep t = Parser $ \tokens -> case break (/=t) tokens of
+    (_, rest) -> pure ((), rest)
+
+-- | Parses zero or more tokens
+parseTokensRep
+    :: [Token]   -- ^ List of tokens that are parsable
+    -> Parser () -- ^ Parser that parses @()@, always succeeds
+parseTokensRep ts = Parser $ \tokens -> case break (not . (flip elem) ts) tokens of
+    (_, rest) -> pure ((), rest)
+

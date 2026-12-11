@@ -4,9 +4,11 @@ module Internal.Parser (
 
 import qualified Lex (Token)
 
+import Data.Text as Text
+
 import Control.Applicative (Alternative(..))
 
-data Parser a = Parser { runParser :: [Lex.Token] -> Maybe (a, [Lex.Token])}
+data Parser a = Parser { runParser :: [Lex.Token] -> Either Text (a, [Lex.Token])}
 
 instance Functor (Parser) where
     fmap f (Parser pa) = Parser $ \tokens -> do
@@ -14,7 +16,7 @@ instance Functor (Parser) where
         return (f a, rest)
 
 instance Applicative (Parser) where
-    pure a = Parser $ \tokens -> Just (a, tokens)
+    pure a = Parser $ \tokens -> pure (a, tokens)
     (Parser pf) <*> (Parser pa) = Parser $ \tokens -> do
         (f, tokens') <- pf tokens
         (a, rest)    <- pa tokens'
@@ -27,6 +29,7 @@ instance Monad (Parser) where
         pb rest
 
 instance Alternative (Parser) where
-    empty = Parser $ \_ -> Nothing
+    empty = Parser $ \_ -> Left "Empty"
     (Parser pa) <|> (Parser pb) = Parser $ \tokens ->
-        pa tokens <|> pb tokens
+        pa tokens <> pb tokens
+

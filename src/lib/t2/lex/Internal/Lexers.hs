@@ -3,8 +3,8 @@ module Internal.Lexers (
     lexTokens
 ) where
 
-import Internal.Lexer (Lexer, Token)
 import qualified Internal.Lexer as Tok
+import Internal.Lexer (Lexer, Token)
 
 import qualified Data.Text as Text
 import Data.Text (Text)
@@ -19,7 +19,7 @@ lexTokens text =
         Just (token, rest) -> Right token : (lexTokens . stripSpace) rest
         Nothing            -> [Left text]
     where
-        stripSpace = Text.dropWhile (flip elem [' ', '\r', '\n', '\t', '\v'])
+        stripSpace = Text.dropWhile (flip elem [' ', '\r', '\t', '\v'])
 
 lexToken :: Lexer
 lexToken text =
@@ -31,7 +31,7 @@ lexToken text =
 lexBinop :: Lexer
 lexBinop text
     | elem firstChar [ "+", "-", "*", "/", "^" ] = Just (Tok.Binop firstChar, rest)
-    | otherwise                             = Nothing
+    | otherwise                                  = Nothing
     where
         (firstChar, rest) = Text.splitAt 1 text
 

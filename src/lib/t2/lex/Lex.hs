@@ -13,3 +13,4 @@ import Prelude hiding (lex)
 
 lex :: Text -> Either Text [Token]
 lex text = sequenceA $ lexTokens text
+
